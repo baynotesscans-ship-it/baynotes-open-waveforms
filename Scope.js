@@ -12,34 +12,10 @@ function exportWave(){
  o.toBlob(b=>downloadBlob(b,'BayNotes-scope.png'),'image/png')
 }
 const colors=['#ffb764','#76d4fb','#88e1ae','#e9a3f7','#ff8585','#a9a5ff','#f3ea78','#77f3ec']
-function parseTrace(csv){
- const lines=csv.replace(/^\uFEFF/,'').trim().split(/\r\n?|\n/).filter(s=>s.trim())
- const delimiter=lines[0]?.includes('\t')?'\t':lines[0]?.includes(';')?';':','
- const split=l=>l.split(delimiter).map(s=>s.trim().replace(/^"(.*)"$/,'$1').trim())
- if(lines.length<2)throw Error('At least two samples required.')
- const first=split(lines[0]),n=first.length-1
- if(n<1||n>8)throw Error('Expected time and one to eight signal columns.')
- const num=s=>s===''?NaN:Number(delimiter===';'?s.replace(',','.'):s)
- let header=!Number.isFinite(num(first[0])),offset=Number(header)
- let labels=header?first.slice(1):Array.from({length:n},(_,i)=>'CH '+(i+1)),unit=header?first[0]:''
- if(lines[offset]&&/^\(?\s*(ms|s|us|µs|μs|ns)\s*\)?$/i.test(split(lines[offset])[0])){
- const units=split(lines[offset++]);unit=units[0];labels=labels.map((l,i)=>l+' '+(units[i+1]||'')) }
- const count=lines.length-offset
- if(count<2||count>250000)throw Error('Use 2 to 250,000 sample rows per capture.')
- const time=new Float64Array(count),signals=labels.map((name,i)=>({name:name||'CH '+(i+1),min:Infinity,max:-Infinity,data:new Float64Array(count)}))
- for(let i=0;i<count;i++){
- const parts=split(lines[i+offset]),row=parts.map(num)
- if(row.length!==n+1||!row.every(Number.isFinite))throw Error('Invalid numeric sample at data row '+(i+1)+'. Check separators or missing values.')
- time[i]=row[0]
- if(i&&time[i]<=time[i-1])throw Error('Time must increase on every row.')
- signals.forEach((s,k)=>{const v=row[k+1];s.data[i]=v;s.min=Math.min(s.min,v);s.max=Math.max(s.max,v)})
- }
- const detected=unit.toLowerCase().replace(/[μµ]/g,'u').match(/(?:^|[^a-z])(ns|us|ms|s|seconds?)(?:$|[^a-z])/)
- return {time,signals,count,unit:detected?detected[1].replace(/^seconds?$/,'s'):''}
-}
+function parseTrace(csv){return TraceCore.parse(csv)}
 function scopeLibrary(){
  if(trace)return scopeView()
- return `<div class=stack><section class=hero><div class=row><div class=grow><em>Waveform viewer</em><h2>Compare signals and measure timing</h2></div><button onclick="demoTrace()">Try sample</button><button class=primary onclick="tracePicker.click()">Open CSV</button><input hidden type=file id=tracePicker accept=".csv" onchange="standaloneTrace(this)"></div>
+ return `<div class=stack><section class=hero><div class=row><div class=grow><em>Waveform viewer</em><h2>Compare signals and measure timing</h2></div><button onclick="demoTrace()">Try sample</button><button class=primary onclick="tracePicker.click()">Open CSV</button><input hidden type=file id=tracePicker accept=".csv,.tsv,.txt" onchange="standaloneTrace(this)"></div>
  <p class=muted>Open a CSV for temporary analysis. Files stay in this tab. Only saved presets persist.</p>
  <details><summary>CSV format</summary><p>Use increasing time in the first column and up to eight numeric channels. Optional header and units rows. Comma, semicolon or tab separated. Up to 250,000 rows and 12 MB.</p><pre>Time (ms),CKP (V),CMP (V)
 0,0,5
@@ -69,7 +45,7 @@ function scopeView(){
  <div class="row waveControls"><label>Time unit<select id=waveUnit onchange="trace.unit=this.value;plot()">${opts(['','s','ms','us','ns'],t.unit)}</select></label>
  ${t.signals.map((s,i)=>`<label style="color:${colors[i]}"><input type=checkbox ${t.visible[i]?'checked':''} onchange="trace.visible[${i}]=this.checked;plot()">${esc(s.name)}</label>`).join('')}
  <div class=grow></div><button onclick="exportWave()">Save plot</button><button onclick="zoomTrace()">Zoom A–B</button><button onclick="trace.lo=0;trace.hi=trace.count-1;plot()">Reset</button></div>
- ${analysisOptions()}${compareOptions()}<canvas id=wave></canvas>
+ ${analysisOptions()}${signalTools()}${compareOptions()}<canvas id=wave></canvas>
  <div class=two>${['a','b'].map(k=>`<label class=mono><span id="label${k}"></span><input type=range min=0 max=${t.count-1} value=${t[k]} id="range${k}" oninput="trace['${k}']=+this.value;plot()"></label>`).join('')}</div>
  <div class=row><div class=grow><b id=delta class=answer></b><br><small id=cue></small></div></div><div id=readings class=scroll></div>
  <small>Δt uses the selected time unit. Frequency assumes A–B spans exactly one period. Channel statistics use the visible time window. Min and max are measured samples.</small></section>`
@@ -86,11 +62,11 @@ function bindTrace(){
  t[t.cursor]=l>t.lo&&target-t.time[l-1]<t.time[l]-target?l-1:l
  t.cursor=t.cursor==='a'?'b':'a';plot()
  }
- if(trace.ref)renderRef();else plot();bindAnalysis()
+ if(trace.ref)renderRef();else plot();bindAnalysis();bindSignalTools()
 }
 window.addEventListener('resize',()=>{if($('wave'))plot()})
 const fmt=v=>Number(v.toPrecision(6)).toString()
-function plot(){clearAnalysis();
+function plot(){clearAnalysis();clearSignalMetrics();
  const t=trace,c=$('wave'),dpr=devicePixelRatio||1,w=c.clientWidth
  const series=t.signals.map((s,i)=>({...s,i})).filter(s=>t.visible[s.i])
  const h=Math.max(220,series.length*140)+32

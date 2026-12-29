@@ -39,3 +39,5 @@ summary{cursor:pointer;color:var(--a)}
 @media(max-width:600px){.four{grid-template-columns:1fr 1fr}.vehicle .grow,.row .grow{flex-basis:100%}nav button{font-size:14px;padding:7px 8px}.brand{flex:1}#clock{display:none}td,th{padding:9px 7px}h1{font-size:25px}.answer{font-size:19px}.actions{white-space:normal}.two{grid-template-columns:1fr}}
 @media print{body{background:white;color:black;font-size:11pt}body>*{display:none!important}body>#printArea{display:block!important;white-space:pre-wrap;overflow-wrap:anywhere}#printArea>*{margin-bottom:14px}}
 
+
+#signalTools [hidden]{display:none!important}#signalTools details{min-width:0}#metricStatus{font:14px/1.6 Consolas,monospace;overflow-wrap:anywhere}#signalTools summary{cursor:pointer}

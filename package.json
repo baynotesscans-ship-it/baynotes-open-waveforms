@@ -1,0 +1,11 @@
+{
+  "name": "baynotes-open-waveforms",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Offline automotive waveform measurement and synthetic fixtures",
+  "license": "MIT",
+  "scripts": {
+    "test": "node test.cjs && node trace-core.test.cjs"
+  },
+  "engines": {"node": ">=20"}
+}
