@@ -1,0 +1,17 @@
+# Keep customer and proprietary scope data out of the repository.
+/captures/
+/exports/
+/private/
+*.amr
+*.wfm
+*.trc
+*.bin
+*.csv
+!examples/synthetic-*.csv
+*.tsv
+*.zip
+.env
+.env.*
+node_modules/
+.DS_Store
+Thumbs.db
